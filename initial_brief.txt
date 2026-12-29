@@ -1,0 +1,42 @@
+Here is the brief :
+
+My mission is to build a news search engine. A user should be able to search for anything and get back a list of relevant news articles, ranked in the order I see see fit.
+I am a backend engineer. So I'll put accent on bulding something reliable, scalable and monitorable. The frontend will be left out and the minimal effort will be done.
+
+How I see the stack:
+
+- SQLite
+	-> For persistency with WAL mode activated, mainly for crawl statuses and states.
+- Kafka
+	-> Middleware as event bus as it is scalable and fault tolerant.
+	-> Use protobuf as message specification content.
+- Apache Lucene
+	-> For index storage and search engine itself.
+	-> Use default BM25 ranking as a starting point.
+- Cloudflare R2
+	-> Storage of crawled data
+- Indexer:
+	-> Fetch events from Kafka, process and push messages to index (Lucene).
+- Search
+	-> API that offeer full text search, execute request and return results.
+- Crawler :
+	-> Fetch instruction for event bus
+	-> Fetch and scrap content from web site, pushes data to storage (R2). After a succesfull crawl publish new event to Kafka.
+- Crawler manager :
+	-> Schedule (priorities, ) and send crawl order event
+	-> Persist the states and statuses of running crawl
+- Prometheus/Grafana
+	-> For metrics storage and supervision
+- Frontend 
+	-> Simple page to enter key word search and display search result
+- Open point
+	-> Lucene document schema
+	-> Define topic partition strategy
+	-> Crawler configuration ? scheduling, mode(initial, incremental)
+	-> DB schema of crawl states and statuses
+		=> crawl_job_id, state (useful is I manage to do incremental), ... : 
+	-> Event bus definition : 2 topics
+		=> crawl_orders : events for requesting new crawl.
+		=> indexing_orders : events to signal data to be indexed.
+
+Encapsulate everything into a simple Gradle application that bundles the binaries and the code.

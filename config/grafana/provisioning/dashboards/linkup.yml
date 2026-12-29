@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: linkup
+    folder: News search
+    type: file
+    updateIntervalSeconds: 10
+    allowUiUpdates: false # the files are the source; save changes made in Grafana as JSON there
+    options:
+      path: $DASHBOARDS_FOLDER # set by the launcher

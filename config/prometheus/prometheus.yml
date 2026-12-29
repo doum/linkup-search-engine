@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: linkup
+    file_sd_configs:
+      - files: ['../../runtime/run/targets/*.json'] # one per started service, written by the launcher
+        refresh_interval: 10s

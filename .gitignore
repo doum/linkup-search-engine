@@ -1,0 +1,15 @@
+# Build output
+.gradle/
+.kotlin/
+build/
+
+# Downloaded archives, checked by `gradlew setup`: too large for GitHub
+components/
+# Installed programs, data and logs
+runtime/
+
+# Personal
+.idea/
+*.iml
+.env
+chat.log

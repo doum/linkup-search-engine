@@ -1,0 +1,138 @@
+syntax = "proto3";
+package newssearch.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option java_package = "newssearch.proto.v1";
+option java_multiple_files = true;
+
+// ---------- crawl_orders ----------
+message CrawlOrder {
+  string order_id = 1;
+  int32 attempt = 2;               // starts at 1, +1 on every reissue
+  string job_id = 3;
+  string source_id = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  int32 min_delay_ms = 6;
+  repeated string allowed_domains = 7;
+  oneof work {
+    DiscoverWork discover = 8;
+    FetchWork fetch = 9;
+  }
+}
+
+message DiscoverWork {
+  repeated Feed feeds = 1;
+  google.protobuf.Timestamp not_before = 2;  // unset for incremental
+}
+
+message Feed {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_RSS = 1;
+    KIND_SITEMAP = 2;
+  }
+  string url = 1;
+  Kind kind = 2;
+  string etag = 3;
+  string last_modified = 4;
+}
+
+message FetchWork {
+  repeated UrlRef urls = 1;        // at most 50
+}
+
+message UrlRef {
+  string url_id = 1;
+  string url = 2;
+  google.protobuf.Timestamp modified_at = 3;
+}
+
+// ---------- crawl_events ----------
+message CrawlEvent {
+  string event_id = 1;
+  string order_id = 2;
+  int32 attempt = 3;
+  string job_id = 4;
+  string crawler_id = 5;           // unique for each start of a crawler
+  google.protobuf.Timestamp occurred_at = 6;
+  oneof event {
+    OrderStarted started = 7;
+    Heartbeat heartbeat = 8;
+    UrlsDiscovered discovered = 9;
+    UrlFetched url_fetched = 10;
+    UrlFailed url_failed = 11;
+    UrlSkipped url_skipped = 12;
+    OrderCompleted completed = 13;
+    OrderFailed failed = 14;
+  }
+}
+
+message OrderStarted {}
+
+// Sent by every crawler, busy or not, so it belongs to no order: order_id, attempt and job_id are unset.
+message Heartbeat {
+  string crawler_name = 1;         // stays the same when the crawler is restarted
+  int32 interval_s = 2;            // when to expect the next one
+  repeated ActiveOrder orders = 3;
+  bool stopping = 4;               // the last one: it was stopped on purpose
+}
+
+message ActiveOrder {
+  string order_id = 1;
+  int32 attempt = 2;
+}
+
+message UrlsDiscovered {
+  repeated UrlRef urls = 1;        // at most 500 per event
+  Feed feed = 2;                   // carries the new etag / last_modified
+}
+
+message UrlFetched {
+  string url_id = 1;
+  string doc_id = 2;
+  string content_hash = 3;
+  int32 http_status = 4;
+}
+
+message UrlFailed {
+  string url_id = 1;
+  int32 http_status = 2;           // 0 when no response was received
+  string error = 3;
+  bool retryable = 4;
+  int32 retry_after_s = 5;
+}
+
+message UrlSkipped {
+  string url_id = 1;
+  string reason = 2;
+}
+
+message OrderCompleted {}
+
+message OrderFailed {
+  string error = 1;
+}
+
+// ---------- indexing_orders ----------
+message IndexingOrder {
+  string doc_id = 1;
+  string article_key = 2;          // object key of the stored Article
+  google.protobuf.Timestamp crawled_at = 3;
+}
+
+// ---------- stored object, never sent through Kafka ----------
+message Article {
+  string doc_id = 1;
+  string url = 2;
+  string source_id = 3;
+  string title = 4;
+  string body = 5;
+  string author = 6;
+  string language = 7;
+  google.protobuf.Timestamp published_at = 8;
+  bool published_at_estimated = 9;
+  google.protobuf.Timestamp crawled_at = 10;
+  string content_hash = 11;
+  string raw_key = 12;
+}

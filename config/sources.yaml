@@ -1,0 +1,16 @@
+# Sites to crawl. Read by the manager when it starts.
+#
+# Before adding one, check its robots.txt and terms: many publishers forbid automated use.
+sources:
+  # Published under CC BY 3.0: https://globalvoices.org/about/global-voices-attribution-policy/
+  # Its robots.txt asks for 10 seconds between requests.
+  - id: global-voices
+    name: Global Voices
+    allowed_domains: [globalvoices.org]
+    priority: 5
+    interval_minutes: 15
+    min_delay_seconds: 10
+    feeds:
+      - url: https://globalvoices.org/feed/
+        kind: RSS
+        mode: INCREMENTAL
