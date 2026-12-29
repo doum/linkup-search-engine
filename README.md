@@ -203,6 +203,7 @@ in (`admin` / `admin` at first), edit it, export it as JSON, and replace the fil
 | `.\gradlew test` | Unit tests; nothing needs to be running |
 | `.\gradlew :search:test` | Unit tests of one module |
 | `.\gradlew integrationTest` | Real implementations against temporary files, indexes and local servers |
+| `.\gradlew evaluateRanking` | Not a test: compares the search ranking with plain BM25 on fixed, judged queries. [How to read it](docs/design.md#ranking-evaluation) |
 
 **See a crawler being replaced:** the manager starts a crawler again after 3 missed heartbeats and sends
 its unfinished pages again. That takes 15 minutes by default, so shorten the interval:

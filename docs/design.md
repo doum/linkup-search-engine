@@ -603,9 +603,28 @@ score = BM25(3 x title + body) x (1 + w x 2^(-age / half_life))
 w = 1.0, half_life = 3 days
 ```
 
-A brand-new article scores up to twice its text relevance, and the boost fades towards nothing. Because it is capped, a fresh but barely relevant article can't bury a strong match. The values are in `LuceneArticleSearcher.Ranking`, to be tuned against about 30 test queries with nDCG@10, using plain BM25 as the baseline.
+A brand-new article scores up to twice its text relevance, and the boost fades towards nothing. Because it is capped, a fresh but barely relevant article can't bury a strong match. The values are in `LuceneArticleSearcher.Ranking`. They are first guesses and have not been tuned.
 
 All query terms are required. If nothing matches, the query is retried with any term. The parser is Lucene's `SimpleQueryParser`, which accepts any user input without syntax errors. Prefix and fuzzy searches are switched off, because they are expensive and the API is public.
+
+### Ranking evaluation
+
+`gradlew evaluateRanking` compares the current ranking with plain BM25 (title weight 1, no recency) by nDCG@10. It uses the real indexer and searcher on 48 fixed articles and 24 judged queries, at a fixed time, so every run gives the same numbers. Nothing needs to be running.
+
+Mean nDCG@10 on 2026-12-29:
+
+| Ranking | All | Latest news | Background | Specific story |
+|---|---|---|---|---|
+| Plain BM25 | 0.890 | 0.845 | 0.867 | 0.959 |
+| Title boost only | 0.878 | 0.849 | 0.826 | 0.959 |
+| Recency boost only | 0.885 | 0.919 | 0.776 | 0.959 |
+| Current (both) | 0.888 | 0.910 | 0.796 | 0.959 |
+
+- **Overall, the boosts do not beat plain BM25 on this set.** Recency helps when the user wants the latest news and hurts when they want background, so the average mostly reflects the mix of queries, here a third of each kind.
+- Queries such as "why does the Kessim flood" suffer most. Words like "why" and "how" are required to match; when no article has them all, search accepts any word, and a fresh article about something else can win.
+- **This checks the ranking's behavior, not its quality on real news.** The articles are invented, one author wrote the articles, queries and grades, and some articles are deliberate traps. The set is also too small to prove small differences. Before tuning, collect real queries, have users grade the results, and keep part of them aside for the final comparison.
+
+The data is in `search/src/integrationTest/resources/ranking`. Grades: 3 what the user wants, 2 useful, 1 only touches the subject, 0 not relevant. nDCG uses a gain of 2^grade - 1 and counts relevant articles that were not found. If any ranking returns an article without a grade in its first ten, `evaluateRanking` fails and names the query and the articles, because they would silently count as irrelevant. `RankingEvaluationTest` runs the same check. Neither fails when a ranking gets worse.
 
 ### API
 
@@ -727,6 +746,7 @@ Main libraries: Lucene 10.6.1, Kafka clients 4.4.0, protobuf-java, sqlite-jdbc, 
 | `gradlew down` | Stop everything |
 | `gradlew test` | Unit tests only; nothing needs to be running |
 | `gradlew integrationTest` | Contract tests against real files, indexes and local servers |
+| `gradlew evaluateRanking` | Compare the ranking with plain BM25 by nDCG@10 (section 7) |
 | `gradlew e2eTest` | **Planned:** end-to-end and failure tests on the full stack |
 
 Components run in the background, independently of Gradle and of each other. The launcher finds them again through `runtime/run/<name>.pid`. Services run from a copy in `runtime/apps`, so the project can be rebuilt while they run; a restart picks up the new code.
@@ -791,7 +811,7 @@ Where a fake exists, the same contract tests run against the fake and the real i
 | 1. One feed end to end | Discover, fetch, store, index, search | An article from a real feed appears in the API; each service has unit tests using only mocks and fakes. **Done** with Global Voices |
 | 2. Reliability | Heartbeats, respawning, lost and stalled orders, order expiry: **done**. Dead-letter topics, sitemaps and backfill, `reindex`, `e2eTest`: open | The failure tests below pass |
 | 3. Monitoring | Metrics and dashboards: **done**. Alerts: open | Each failure test is visible in Grafana |
-| 4. Ranking | Recency, title boost, test queries | nDCG@10 beats plain BM25 |
+| 4. Ranking | Recency, title boost and evaluation: **done**. Real judged queries and tuning: open | nDCG@10 beats plain BM25. Not yet: 0.888 against 0.890 on the invented set |
 | 5. Web page | Search box and results | Usable in a browser |
 
 Every phase ships with its unit tests; none is done until `gradlew test` passes.
